@@ -225,34 +225,42 @@
           <h2 id="envelope-recipient-title" class="script-heading envelope-heading">For You</h2>
         </div>
 
-        <button id="envelope-btn" class="envelope-wrapper" type="button" aria-label="Tap to open your Christmas card">
-          <div class="envelope-shadow" aria-hidden="true"></div>
-          <div class="envelope">
-            <!-- Card peeking inside -->
-            <div class="envelope-inner-card">
-              <img id="envelope-peek-img" src="" alt="" />
-            </div>
-            <!-- Envelope pocket & sides -->
-            <div class="envelope-back"></div>
-            <div class="envelope-left-fold"></div>
-            <div class="envelope-right-fold"></div>
-            <div class="envelope-bottom-fold">
-              <div class="envelope-gold-trim"></div>
-              <div class="envelope-address-label">
-                <span id="envelope-label-to" class="envelope-script-to">Merry Christmas</span>
-                <span id="envelope-label-from" class="envelope-script-from"></span>
+        <div class="envelope-scene">
+          <button id="envelope-btn" class="envelope-wrapper" type="button" aria-label="Tap to open your Christmas card">
+            <div class="envelope-shadow" aria-hidden="true"></div>
+            <div class="envelope">
+              <!-- Card peeking inside -->
+              <div class="envelope-inner-card">
+                <img id="envelope-peek-img" src="" alt="" />
+              </div>
+              <!-- Envelope pocket & sides -->
+              <div class="envelope-back"></div>
+              <div class="envelope-left-fold"></div>
+              <div class="envelope-right-fold"></div>
+              <div class="envelope-bottom-fold">
+                <div class="envelope-gold-trim"></div>
+                <div class="envelope-address-label">
+                  <span id="envelope-label-to" class="envelope-script-to">Merry Christmas</span>
+                  <span id="envelope-label-from" class="envelope-script-from"></span>
+                </div>
+              </div>
+              <!-- Top flap -->
+              <div class="envelope-flap">
+                <div class="envelope-flap-inner"></div>
+              </div>
+              <!-- Golden Wax Seal -->
+              <div class="wax-seal" aria-hidden="true">
+                <span class="wax-seal-star">✦</span>
               </div>
             </div>
-            <!-- Top flap -->
-            <div class="envelope-flap">
-              <div class="envelope-flap-inner"></div>
-            </div>
-            <!-- Golden Wax Seal -->
-            <div class="wax-seal" aria-hidden="true">
-              <span class="wax-seal-star">✦</span>
-            </div>
+          </button>
+
+          <!-- Banner across the red envelope that slowly disappears after 3 seconds -->
+          <div id="envelope-music-banner" class="envelope-music-banner" role="region" aria-label="Turn music on prompt" hidden>
+            <span class="music-banner-text"><span aria-hidden="true">♪</span> Turn Music On</span>
+            <button id="btn-banner-music-yes" class="btn-music-yes" type="button">Yes</button>
           </div>
-        </button>
+        </div>
 
         <p class="tap-hint">
           <span class="tap-pulse" aria-hidden="true">✦</span>
@@ -266,10 +274,11 @@
         <article class="holiday-card">
           <div class="holiday-card-gold-frame">
             <div class="holiday-card-grid">
-              <!-- Storybook Illustration with gentle animated shimmer -->
+              <!-- Storybook Illustration (static, zero vibration) + Animated Cardinals Canvas -->
               <div class="card-artwork-pane">
                 <img id="viewer-card-img" src="" alt="Christmas Card Artwork" />
                 <div class="card-art-glow" aria-hidden="true"></div>
+                <canvas id="cardinal-canvas" class="cardinal-canvas" aria-hidden="true"></canvas>
                 <div class="card-art-stars" aria-hidden="true">
                   <span class="twinkle-star s1">✦</span>
                   <span class="twinkle-star s2">✧</span>
@@ -405,6 +414,7 @@
 
   <script src="./js/music.js"></script>
   <script src="./js/animations.js"></script>
+  <script src="./js/cardinals.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

@@ -112,7 +112,10 @@
     envelopePeekImg: document.getElementById('envelope-peek-img'),
     envelopeLabelTo: document.getElementById('envelope-label-to'),
     envelopeLabelFrom: document.getElementById('envelope-label-from'),
+    envelopeMusicBanner: document.getElementById('envelope-music-banner'),
+    btnBannerMusicYes: document.getElementById('btn-banner-music-yes'),
     cardStage: document.getElementById('card-stage'),
+    cardinalCanvas: document.getElementById('cardinal-canvas'),
     viewerCardImg: document.getElementById('viewer-card-img'),
     viewerSalutation: document.getElementById('viewer-salutation'),
     viewerMessage: document.getElementById('viewer-message'),
@@ -141,7 +144,10 @@
   };
 
   let atmosphere = null;
+  let cardinalScene = null;
   let toastTimer = null;
+  let bannerFadeTimer = null;
+  let bannerHideTimer = null;
 
   /* --------------------------------------------------------------------------
      Utilities: UTF-8 Safe Base64URL Card Codec
@@ -236,8 +242,12 @@
       atmosphere.setIntensity(isViewer ? 'festive' : 'gentle');
     }
 
-    if (!isViewer && window.HolidayMusicBox && window.HolidayMusicBox.isPlaying) {
-      window.HolidayMusicBox.stop();
+    if (!isViewer) {
+      hideEnvelopeMusicBanner(true);
+      if (cardinalScene) cardinalScene.stop();
+      if (window.HolidayMusicBox && window.HolidayMusicBox.isPlaying) {
+        window.HolidayMusicBox.stop();
+      }
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -342,12 +352,51 @@
   }
 
   /* --------------------------------------------------------------------------
+     Envelope "Turn Music On" Banner (slowly disappears after 3 seconds)
+     -------------------------------------------------------------------------- */
+  function hideEnvelopeMusicBanner(immediate = false) {
+    window.clearTimeout(bannerFadeTimer);
+    window.clearTimeout(bannerHideTimer);
+    bannerFadeTimer = null;
+    bannerHideTimer = null;
+
+    if (!els.envelopeMusicBanner) return;
+    if (immediate) {
+      els.envelopeMusicBanner.classList.remove('fading-out');
+      els.envelopeMusicBanner.hidden = true;
+    } else if (!els.envelopeMusicBanner.hidden) {
+      els.envelopeMusicBanner.classList.add('fading-out');
+      bannerHideTimer = window.setTimeout(() => {
+        els.envelopeMusicBanner.hidden = true;
+        els.envelopeMusicBanner.classList.remove('fading-out');
+      }, 1650);
+    }
+  }
+
+  function showEnvelopeMusicBanner() {
+    if (!els.envelopeMusicBanner) return;
+    hideEnvelopeMusicBanner(true);
+
+    // If music is already on, no need to prompt again
+    if (window.HolidayMusicBox && window.HolidayMusicBox.isPlaying) return;
+
+    els.envelopeMusicBanner.classList.remove('fading-out');
+    els.envelopeMusicBanner.hidden = false;
+
+    // Slowly fade away after 3 seconds
+    bannerFadeTimer = window.setTimeout(() => {
+      hideEnvelopeMusicBanner(false);
+    }, 3000);
+  }
+
+  /* --------------------------------------------------------------------------
      Recipient & Preview Viewer (Envelope -> Animated Card)
      -------------------------------------------------------------------------- */
   function openViewer(isRecipientMode) {
     state.isRecipientMode = Boolean(isRecipientMode);
     state.envelopeOpened = false;
     state.envelopeOpening = false;
+    if (cardinalScene) cardinalScene.stop();
 
     const theme = getThemeById(state.themeId);
 
@@ -377,11 +426,13 @@
     els.cardStage.hidden = true;
 
     showView('viewer');
+    showEnvelopeMusicBanner();
   }
 
   function triggerEnvelopeOpen() {
     if (state.envelopeOpening || state.envelopeOpened) return;
     state.envelopeOpening = true;
+    hideEnvelopeMusicBanner(true);
 
     els.envelopeBtn.classList.add('opening');
 
@@ -396,16 +447,23 @@
       els.envelopeStage.hidden = true;
       els.cardStage.hidden = false;
       els.btnReplayEnvelope.hidden = false;
+
+      // Start the animated male & female cardinal scene inside the card image
+      if (cardinalScene) {
+        cardinalScene.start();
+      }
     }, 950);
   }
 
   function replayEnvelope() {
     state.envelopeOpened = false;
     state.envelopeOpening = false;
+    if (cardinalScene) cardinalScene.stop();
     els.envelopeBtn.classList.remove('opening');
     els.cardStage.hidden = true;
     els.envelopeStage.hidden = false;
     els.btnReplayEnvelope.hidden = true;
+    showEnvelopeMusicBanner();
   }
 
   /* --------------------------------------------------------------------------
@@ -600,6 +658,13 @@
 
     // Viewer controls
     els.envelopeBtn.addEventListener('click', triggerEnvelopeOpen);
+    els.btnBannerMusicYes.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (window.HolidayMusicBox) {
+        window.HolidayMusicBox.start();
+      }
+      hideEnvelopeMusicBanner(false);
+    });
     els.btnReplayEnvelope.addEventListener('click', replayEnvelope);
     els.btnProceedToSend.addEventListener('click', openSendView);
     els.btnCreateOwn.addEventListener('click', () => {
@@ -635,6 +700,10 @@
     if (window.HolidayAtmosphere && els.canvas) {
       atmosphere = new window.HolidayAtmosphere(els.canvas);
       atmosphere.start();
+    }
+
+    if (window.CardinalCardScene && els.cardinalCanvas) {
+      cardinalScene = new window.CardinalCardScene(els.cardinalCanvas);
     }
 
     renderThemesGrid();

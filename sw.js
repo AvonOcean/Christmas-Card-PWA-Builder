@@ -1,4 +1,4 @@
-const CACHE_NAME = 'christmas-card-studio-v1';
+const CACHE_NAME = 'christmas-card-studio-v2';
 
 const PRECACHE_ASSETS = [
   './',
@@ -7,6 +7,7 @@ const PRECACHE_ASSETS = [
   './css/styles.css',
   './js/music.js',
   './js/animations.js',
+  './js/cardinals.js',
   './js/app.js',
   './assets/icons/favicon.png',
   './assets/icons/apple-touch-icon.png',
