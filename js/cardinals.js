@@ -97,6 +97,7 @@
       this.sparkles = [];
       this.hearts = [];
       this.chirpNotes = [];
+      this.cardinalCallPlayed = false;
       this.nextHeartAt = 14.8;
       this.nextChirpNoteAt = 18.0;
       this.sparkleAccum = 0;
@@ -128,6 +129,7 @@
       this.sparkles = [];
       this.hearts = [];
       this.chirpNotes = [];
+      this.cardinalCallPlayed = false;
       this.nextHeartAt = 14.8;
       this.nextChirpNoteAt = 18.0;
       this.sparkleAccum = 0;
@@ -141,6 +143,10 @@
 
     stop() {
       this.running = false;
+      this.cardinalCallPlayed = false;
+      if (window.HolidayMusicBox && typeof window.HolidayMusicBox.stopCardinalCall === 'function') {
+        window.HolidayMusicBox.stopCardinalCall();
+      }
       if (this.rafId) {
         window.cancelAnimationFrame(this.rafId);
         this.rafId = null;
@@ -286,10 +292,13 @@
       } = opts;
 
       const isMale = sex === 'male';
-      const isBaby = sex === 'baby';
+      const isRedBaby = sex === 'baby-red';
+      const isTanBaby = sex === 'baby-tan' || sex === 'baby';
+      const isBaby = isRedBaby || isTanBaby;
 
       let colors;
-      if (isMale) {
+      if (isMale || isRedBaby) {
+        // Brilliant crimson-red plumage (adult male & red baby cardinals on the left)
         colors = {
           bodyMain: '#de1f2c',
           bodyHighlight: '#f53b47',
@@ -305,8 +314,8 @@
           beakTop: '#f56422',
           beakBottom: '#d64912'
         };
-      } else if (isBaby) {
-        // Juvenile / baby Northern Cardinal: fluffy warm fawn-tan with subtle rosy tint & dark baby beak
+      } else if (isTanBaby) {
+        // Tan baby Northern Cardinals on the right: fluffy warm fawn-tan with subtle rosy tint & dark baby beak
         colors = {
           bodyMain: '#d2b692',
           bodyHighlight: '#ead5b8',
@@ -319,7 +328,7 @@
           tail: '#a38564',
           tailTip: '#be5b48',
           mask: '#5c524a',
-          beakTop: '#564d48',    // authentic dark grayish-black juvenile cardinal bill
+          beakTop: '#564d48',
           beakBottom: '#3c3531'
         };
       } else {
@@ -836,7 +845,7 @@
       const perchBaseY = h * 0.79;
 
       // Choreography timeline (seconds)
-      const T_FLY_END = 7.0;        // Male flies for ~7 seconds (+2s longer)
+      const T_FLY_END = 7.0;        // Male flies for ~7 seconds
       const T_MERRY_END = 8.75;     // Male writes "Merry"
       const T_LOOP_END = 9.25;      // Smooth loop to second line
       const T_XMAS_END = 11.25;     // Male writes "Christmas"
@@ -844,10 +853,34 @@
       const T_FEMALE_START = 11.95; // Tan female cardinal flies in from right
       const T_FEMALE_LAND = 14.15;  // Female lands beside male
       const T_HUG_DONE = 15.15;     // Full cozy hug achieved
-      const T_SITUP_START = 17.55;  // Parents release hug & sit up tall
-      const T_CHIRP_START = 18.10;  // Parents chirp loudly to call the 10 baby cardinals
-      const T_BABIES_START = 18.65; // First of 10 baby cardinals flies in!
-      const T_CHIRP_END = 21.10;    // Parents finish calling chirp as babies arrive
+      const T_SITUP_START = 17.45;  // Parents release hug & sit up tall
+      const T_CHIRP_START = 18.00;  // Male sounds authentic Northern Cardinal call (3s before babies!)
+      const T_CHIRP_END = 20.85;    // End of ~2.85s Northern Cardinal song phrase
+      const T_BABIES_START = 21.00; // Exactly 3.0s after call starts, the 10 baby cardinals fly in!
+
+      // Trigger the audible authentic male Northern Cardinal call once right at T_CHIRP_START
+      if (elapsed >= T_CHIRP_START && !this.cardinalCallPlayed) {
+        this.cardinalCallPlayed = true;
+        if (window.HolidayMusicBox && typeof window.HolidayMusicBox.playCardinalCall === 'function') {
+          window.HolidayMusicBox.playCardinalCall();
+        }
+      }
+
+      // Compute exact beak lip-sync openness matching the scheduled Northern Cardinal call notes
+      const getMaleCallBeak = (callElapsed) => {
+        if (callElapsed < 0 || callElapsed > 2.75) return 0;
+        const notes = [
+          [0.0, 0.27], [0.36, 0.63], [0.72, 0.99],
+          [1.20, 1.35], [1.40, 1.55], [1.60, 1.75], [1.80, 1.95], [2.00, 2.15],
+          [2.34, 2.41], [2.50, 2.58]
+        ];
+        for (const [s, e] of notes) {
+          if (callElapsed >= s && callElapsed <= e) {
+            return Math.sin(((callElapsed - s) / (e - s)) * Math.PI);
+          }
+        }
+        return 0;
+      };
 
       // 1. Spelled "Merry Christmas" progress
       let merryProgress = 0;
@@ -971,19 +1004,18 @@
           wingPhase: elapsed * 2
         };
       } else if (elapsed < T_CHIRP_END) {
-        // Sit up tall & chirp joyfully to call the 10 baby cardinals!
-        const sitU = easeOutCubic((elapsed - T_SITUP_START) / 0.55);
+        // Sit up tall & sing the true Northern Cardinal call to summon the 10 baby cardinals!
+        const sitU = easeOutCubic((elapsed - T_SITUP_START) / 0.50);
         const localX = lerp(-23.5, -24.5, sitU);
-        const isChirping = elapsed >= T_CHIRP_START;
-        const chirpPulse = isChirping ? Math.pow(Math.max(0, Math.sin((elapsed - T_CHIRP_START) * 11)), 1.4) : 0;
+        const chirpPulse = elapsed >= T_CHIRP_START ? getMaleCallBeak(elapsed - T_CHIRP_START) : 0;
         male = {
           x: w * 0.5 + localX * birdScale,
-          y: perchedYAt(localX, birdScale) - sitU * 2.5 - chirpPulse * 2.0,
+          y: perchedYAt(localX, birdScale) - sitU * 2.5 - chirpPulse * 2.4,
           facing: 1,
-          tilt: lerp(0.11, -0.05, sitU),
+          tilt: lerp(0.11, -0.06, sitU),
           mode: 'chirping',
           chirpOpen: chirpPulse,
-          headTiltUp: sitU * 0.7 + chirpPulse * 0.3,
+          headTiltUp: sitU * 0.7 + chirpPulse * 0.45,
           wingPhase: elapsed * 5
         };
       } else {
@@ -1106,10 +1138,11 @@
               facing: p.dx >= 0 ? 1 : -1,
               tilt: clamp(p.dy * 0.0004, -0.25, 0.25),
               mode: 'flying',
-              wingPhase: elapsed * 24 + b.bobPhase
+              wingPhase: elapsed * 24 + b.bobPhase,
+              babySex: b.side === -1 ? 'baby-red' : 'baby-tan'
             });
             if (Math.random() < dt * 7) {
-              this.spawnSparkle(p.x, p.y, b.warmTint > 0.4, false);
+              this.spawnSparkle(p.x, p.y, b.side === 1, false);
             }
           } else {
             // Adorable landing bounce & happy perched bob/chirp right next to Mom & Dad!
@@ -1125,7 +1158,8 @@
               mode: babyChirp > 0.15 ? 'chirping' : 'perched',
               chirpOpen: babyChirp,
               headTiltUp: babyChirp * 0.5,
-              wingPhase: elapsed * 4 + b.bobPhase
+              wingPhase: elapsed * 4 + b.bobPhase,
+              babySex: b.side === -1 ? 'baby-red' : 'baby-tan'
             });
           }
         }
@@ -1169,7 +1203,7 @@
       // Draw perched babies behind/beside parents cleanly, flying babies on top
       for (const b of activeBabies) {
         if (b.mode !== 'flying') {
-          this.drawCardinal(ctx, { ...b, scale: babyScale, sex: 'baby' });
+          this.drawCardinal(ctx, { ...b, scale: babyScale, sex: b.babySex });
         }
       }
 
@@ -1182,7 +1216,7 @@
 
       for (const b of activeBabies) {
         if (b.mode === 'flying') {
-          this.drawCardinal(ctx, { ...b, scale: babyScale, sex: 'baby' });
+          this.drawCardinal(ctx, { ...b, scale: babyScale, sex: b.babySex });
         }
       }
 

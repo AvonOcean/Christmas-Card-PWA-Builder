@@ -33,6 +33,8 @@
     constructor() {
       this.ctx = null;
       this.masterGain = null;
+      this.cardinalGain = null;
+      this.cardinalNodes = [];
       this.isPlaying = false;
       this.stepIndex = 0;
       this.timerId = null;
@@ -48,6 +50,11 @@
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = 0.28;
         this.masterGain.connect(this.ctx.destination);
+
+        // Dedicated louder bus for the male Northern Cardinal call (~2x background music volume)
+        this.cardinalGain = this.ctx.createGain();
+        this.cardinalGain.gain.value = 0.56;
+        this.cardinalGain.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
@@ -97,6 +104,111 @@
       arpeggio.forEach((f, idx) => {
         this.playChime(f, now + idx * 0.09, 0.9, 0.22);
       });
+    }
+
+    /**
+     * Authentic Male Northern Cardinal (Cardinalis cardinalis) Call
+     * Pure frequency-modulated syrinx whistles (1.5 kHz - 4.4 kHz):
+     *   - 3 clear slurred "cheer! cheer! cheer!" whistles (sweeping down & up)
+     *   - 5 brisk downward "purty-purty-purty-purty-purty!" laser-whistle sweeps
+     *   - 2 crisp high metallic "chip-chip!" contact notes to summon the babies
+     * Duration: ~2.8 seconds, played at ~2x the volume of the background music.
+     */
+    playCardinalCall() {
+      if (!this.ensureContext() || !this.cardinalGain) return;
+      this.stopCardinalCall();
+
+      const now = this.ctx.currentTime + 0.04;
+
+      const scheduleWhistle = (offset, dur, points, peakGain = 0.56) => {
+        const start = now + offset;
+        const end = start + dur;
+
+        // Primary pure syrinx whistle (sine) + faint 2nd harmonic warmth
+        const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const overtoneGain = this.ctx.createGain();
+        const env = this.ctx.createGain();
+
+        osc.type = 'sine';
+        overtone.type = 'sine';
+        overtoneGain.gain.value = 0.09;
+
+        // Apply frequency glide curve points: [[timeFraction, freqHz], ...]
+        osc.frequency.setValueAtTime(points[0][1], start);
+        overtone.frequency.setValueAtTime(points[0][1] * 2, start);
+        for (let i = 1; i < points.length; i++) {
+          const tPoint = start + dur * points[i][0];
+          const freq = points[i][1];
+          osc.frequency.exponentialRampToValueAtTime(freq, tPoint);
+          overtone.frequency.exponentialRampToValueAtTime(freq * 2, tPoint);
+        }
+
+        // Clean crisp bird-whistle envelope (fast attack, full body, clean release)
+        env.gain.setValueAtTime(0.0001, start);
+        env.gain.linearRampToValueAtTime(peakGain, start + Math.min(0.022, dur * 0.18));
+        env.gain.setValueAtTime(peakGain * 0.92, end - Math.min(0.032, dur * 0.25));
+        env.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        osc.connect(env);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(env);
+        env.connect(this.cardinalGain);
+
+        osc.start(start);
+        overtone.start(start);
+        osc.stop(end + 0.02);
+        overtone.stop(end + 0.02);
+
+        this.cardinalNodes.push(osc, overtone);
+      };
+
+      // Part 1: Three classic "cheer! cheer! cheer!" slurred whistles (0.0s -> 1.05s)
+      const cheerStarts = [0.0, 0.36, 0.72];
+      cheerStarts.forEach((t) => {
+        scheduleWhistle(t, 0.27, [
+          [0.0, 3950],
+          [0.32, 1620],
+          [0.72, 2350],
+          [1.0, 3450]
+        ], 0.58);
+      });
+
+      // Part 2: Five brisk downward "purty-purty-purty-purty-purty!" sweeps (1.20s -> 2.18s)
+      const purtyStarts = [1.20, 1.40, 1.60, 1.80, 2.00];
+      purtyStarts.forEach((t, idx) => {
+        const topHz = 4300 - idx * 70;
+        scheduleWhistle(t, 0.15, [
+          [0.0, topHz],
+          [0.55, 2200],
+          [1.0, 1520]
+        ], 0.54);
+      });
+
+      // Part 3: Two crisp metallic "chip! chip!" family contact calls (2.34s -> 2.66s)
+      scheduleWhistle(2.34, 0.065, [
+        [0.0, 4700],
+        [0.45, 3100],
+        [1.0, 2100]
+      ], 0.56);
+
+      scheduleWhistle(2.50, 0.075, [
+        [0.0, 4850],
+        [0.45, 3250],
+        [1.0, 2150]
+      ], 0.58);
+    }
+
+    stopCardinalCall() {
+      if (!this.cardinalNodes.length) return;
+      for (const node of this.cardinalNodes) {
+        try {
+          node.stop();
+        } catch (_err) {
+          // Already stopped
+        }
+      }
+      this.cardinalNodes = [];
     }
 
     scheduleNext() {
