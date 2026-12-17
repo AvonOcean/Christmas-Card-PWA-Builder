@@ -1,4 +1,4 @@
-const CACHE_NAME = 'christmas-card-studio-v2';
+const CACHE_NAME = 'christmas-card-studio-v3';
 
 const PRECACHE_ASSETS = [
   './',

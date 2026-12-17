@@ -1,15 +1,19 @@
 /**
- * Animated Northern Cardinal Storybook Scene
+ * Animated Northern Cardinal Family Storybook Scene
  * Renders inside the opened Christmas card illustration:
- *   1. Male red cardinal flies joyfully around the image (~5 seconds)
- *   2. Male cardinal spells out "Merry Christmas" in shimmering gold script
- *   3. Male perches on a snowy pine sprig while the tan female cardinal flies in to meet him
- *   4. Male & female cardinals nestle together and share a warm wing-wrapped hug with floating hearts
+ *   1. Male bright-red cardinal flies joyfully around the image (~7 seconds)
+ *   2. Male cardinal spells out "Merry Christmas" in shimmering gold calligraphy
+ *   3. Male perches on a snow-dusted pine sprig while the tan female cardinal flies in to meet him
+ *   4. Male & female nestle together and share a warm wing-wrapped hug with floating hearts
+ *   5. Both parents sit up tall and chirp (with animated beaks & musical notes) to call their babies
+ *   6. Ten fluffy baby cardinals fly in from both sides and sit cozily next to Mom and Dad
  *
  * Authentic Northern Cardinal (Cardinalis cardinalis) plumage:
- *   - Male: vibrant crimson red body/crest, stark black face mask, bright coral-orange conical beak
- *   - Female: warm buff-tan/olive-tan body, soft charcoal-gray face mask, bright coral-orange beak,
- *             and warm reddish-terracotta washes on crest, wings, and tail feathers
+ *   - Male: vibrant crimson-red body/crest, sharp jet-black face mask, coral-orange conical beak
+ *   - Female: warm buff-tan/olive-tan body, soft charcoal-gray face mask, coral-orange beak,
+ *             and reddish-terracotta washes on crest, wings, and tail feathers
+ *   - Juvenile / Baby: smaller fluffy warm buff-tan plumage, tiny cute crest, subtle warm reddish
+ *             wing/tail tint, and authentic dark grayish-black juvenile beak
  */
 (function () {
   function clamp(v, min, max) {
@@ -30,7 +34,6 @@
     return 1 - Math.pow(1 - t, 3);
   }
 
-  // Smooth cubic Bezier point & tangent
   function cubicBezier(p0, p1, p2, p3, t) {
     const u = 1 - t;
     const tt = t * t;
@@ -42,6 +45,40 @@
     const dx = 3 * uu * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * tt * (p3.x - p2.x);
     const dy = 3 * uu * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * tt * (p3.y - p2.y);
     return { x, y, dx, dy };
+  }
+
+  // Define the 10 baby cardinals: 5 perched left of Dad, 5 perched right of Mom
+  function createBabyConfigs() {
+    const babies = [];
+    // Order alternates left & right inward-outward so they fill in naturally from both sides
+    const slots = [
+      { side: -1, idx: 0, delay: 0.0,  entryY: 0.24, warmTint: 0.25 },
+      { side:  1, idx: 0, delay: 0.24, entryY: 0.22, warmTint: 0.45 },
+      { side: -1, idx: 1, delay: 0.48, entryY: 0.34, warmTint: 0.55 },
+      { side:  1, idx: 1, delay: 0.72, entryY: 0.30, warmTint: 0.20 },
+      { side: -1, idx: 2, delay: 0.98, entryY: 0.18, warmTint: 0.40 },
+      { side:  1, idx: 2, delay: 1.22, entryY: 0.26, warmTint: 0.60 },
+      { side: -1, idx: 3, delay: 1.48, entryY: 0.40, warmTint: 0.30 },
+      { side:  1, idx: 3, delay: 1.72, entryY: 0.38, warmTint: 0.50 },
+      { side: -1, idx: 4, delay: 1.98, entryY: 0.28, warmTint: 0.45 },
+      { side:  1, idx: 4, delay: 2.24, entryY: 0.20, warmTint: 0.35 }
+    ];
+
+    slots.forEach((s, n) => {
+      babies.push({
+        id: n,
+        side: s.side, // -1 = left of male (faces right), +1 = right of female (faces left)
+        slotIdx: s.idx,
+        offsetX: s.side * (59 + s.idx * 31),
+        startOffset: s.delay,
+        flightDur: 1.75 + (n % 3) * 0.14,
+        entryY: s.entryY,
+        warmTint: s.warmTint,
+        bobPhase: n * 0.85,
+        chirpPhase: n * 1.37
+      });
+    });
+    return babies;
   }
 
   class CardinalCardScene {
@@ -56,9 +93,12 @@
       this.startTime = 0;
       this.lastTime = 0;
 
+      this.babies = createBabyConfigs();
       this.sparkles = [];
       this.hearts = [];
-      this.nextHeartAt = 12.7;
+      this.chirpNotes = [];
+      this.nextHeartAt = 14.8;
+      this.nextChirpNoteAt = 18.0;
       this.sparkleAccum = 0;
 
       this.handleResize = this.resize.bind(this);
@@ -87,7 +127,9 @@
       this.stop();
       this.sparkles = [];
       this.hearts = [];
-      this.nextHeartAt = 12.7;
+      this.chirpNotes = [];
+      this.nextHeartAt = 14.8;
+      this.nextChirpNoteAt = 18.0;
       this.sparkleAccum = 0;
       this.running = true;
       this.startTime = 0;
@@ -116,29 +158,51 @@
         y: y + (Math.random() - 0.5) * 8,
         vx: Math.cos(ang) * speed,
         vy: Math.sin(ang) * speed - (burst ? 12 : 4),
-        radius: burst ? 2.2 + Math.random() * 2.2 : 1.4 + Math.random() * 2.0,
+        radius: burst ? 2.2 + Math.random() * 2.2 : 1.3 + Math.random() * 1.8,
         life: 0,
-        maxLife: 0.65 + Math.random() * 0.65,
+        maxLife: 0.6 + Math.random() * 0.65,
         warmRose
       });
     }
 
     spawnHeart(x, y) {
       this.hearts.push({
-        x: x + (Math.random() - 0.5) * 20,
+        x: x + (Math.random() - 0.5) * 22,
         y: y + (Math.random() - 0.5) * 8,
         vx: (Math.random() - 0.5) * 14,
         vy: -22 - Math.random() * 18,
-        size: 6 + Math.random() * 5.5,
+        size: 6 + Math.random() * 5,
         phase: Math.random() * Math.PI * 2,
         life: 0,
-        maxLife: 2.3 + Math.random() * 1.1,
-        gold: Math.random() > 0.62
+        maxLife: 2.3 + Math.random() * 1.0,
+        gold: Math.random() > 0.6
       });
     }
 
+    spawnChirpNote(x, y, dirX = 0) {
+      const symbols = ['♪', '♫', '♪'];
+      this.chirpNotes.push({
+        x,
+        y,
+        vx: dirX * (10 + Math.random() * 14) + (Math.random() - 0.5) * 10,
+        vy: -26 - Math.random() * 16,
+        symbol: symbols[Math.floor(Math.random() * symbols.length)],
+        size: 13 + Math.random() * 6,
+        phase: Math.random() * Math.PI * 2,
+        life: 0,
+        maxLife: 1.35 + Math.random() * 0.45
+      });
+    }
+
+    // Helper: y offset along the gentle arched snowy pine twig at local x
+    getTwigArcY(localX) {
+      // Matches quadraticCurveTo from (-212, 9) through (0, -5) to (212, 9)
+      const norm = clamp(localX / 212, -1, 1);
+      return -5 + 14 * norm * norm;
+    }
+
     /* ------------------------------------------------------------------------
-       Draw a snowy evergreen pine sprig perch for the hugging cardinals
+       Draw Wide Snowy Evergreen Pine Branch for the Full Cardinal Family
        ------------------------------------------------------------------------ */
     drawPinePerch(ctx, cx, cy, scale, alpha) {
       if (alpha <= 0.01) return;
@@ -147,56 +211,57 @@
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
 
-      // Soft dark grounding glow behind the branch for visibility over any scene
-      const glow = ctx.createRadialGradient(0, 4, 8, 0, 4, 118);
-      glow.addColorStop(0, 'rgba(10, 18, 28, 0.55)');
-      glow.addColorStop(1, 'rgba(10, 18, 28, 0)');
+      // Soft dark grounding aura so the branch & all 12 birds pop cleanly on every theme
+      const glow = ctx.createRadialGradient(0, 4, 15, 0, 4, 235);
+      glow.addColorStop(0, 'rgba(8, 16, 26, 0.6)');
+      glow.addColorStop(0.7, 'rgba(8, 16, 26, 0.34)');
+      glow.addColorStop(1, 'rgba(8, 16, 26, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.ellipse(0, 4, 115, 28, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 5, 232, 34, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pine needles fanning behind branch
+      // Pine needles fanning behind the branch
       ctx.lineCap = 'round';
-      for (let i = -84; i <= 84; i += 10) {
-        const yOff = Math.sin(i * 0.025) * 3;
-        ctx.strokeStyle = i % 20 === 0 ? '#1d4d32' : '#296844';
-        ctx.lineWidth = 2.4;
+      for (let x = -202; x <= 202; x += 11) {
+        const y = this.getTwigArcY(x);
+        ctx.strokeStyle = Math.abs(x) % 22 < 11 ? '#1c4d31' : '#2a6b46';
+        ctx.lineWidth = 2.3;
         ctx.beginPath();
-        ctx.moveTo(i, yOff);
-        ctx.lineTo(i - 7, yOff - 11);
-        ctx.moveTo(i, yOff);
-        ctx.lineTo(i + 6, yOff + 10);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 6, y - 10);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 6, y + 10);
         ctx.stroke();
       }
 
-      // Curved woody twig
-      ctx.strokeStyle = '#5c3b24';
-      ctx.lineWidth = 5.5;
+      // Main woody pine branch
+      ctx.strokeStyle = '#5a3922';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(-98, 7);
-      ctx.quadraticCurveTo(0, -4, 98, 8);
+      ctx.moveTo(-212, 9);
+      ctx.quadraticCurveTo(0, -19, 212, 9);
       ctx.stroke();
 
-      // Warm snow frosting highlight along top of twig
-      ctx.strokeStyle = 'rgba(255, 252, 245, 0.85)';
-      ctx.lineWidth = 2.3;
+      // Snow frosting along the top edge of the branch
+      ctx.strokeStyle = 'rgba(255, 252, 246, 0.88)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(-88, 4.5);
-      ctx.quadraticCurveTo(0, -6.2, 88, 5.5);
+      ctx.moveTo(-204, 6.4);
+      ctx.quadraticCurveTo(0, -21.2, 204, 6.4);
       ctx.stroke();
 
-      // Tiny festive holly berries on each side of the twig
+      // Festive holly berry clusters at each end
       const berries = [
-        [-72, 2], [-66, 6], [-62, 1],
-        [66, 2], [72, 6], [62, 6]
+        [-198, 5], [-192, 9], [-188, 4],
+        [192, 5], [198, 9], [187, 8]
       ];
       for (const [bx, by] of berries) {
         ctx.fillStyle = '#c81e2c';
         ctx.beginPath();
         ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255, 235, 235, 0.75)';
+        ctx.fillStyle = 'rgba(255, 235, 235, 0.78)';
         ctx.beginPath();
         ctx.arc(bx - 1, by - 1, 1, 0, Math.PI * 2);
         ctx.fill();
@@ -206,63 +271,84 @@
     }
 
     /* ------------------------------------------------------------------------
-       Draw an authentic Male (crimson) or Female (warm tan) Northern Cardinal
+       Draw Male (red), Female (warm tan), or Baby (fluffy fawn-tan) Cardinal
        ------------------------------------------------------------------------ */
     drawCardinal(ctx, opts) {
       const {
         x, y, scale, facing, sex,
         wingPhase = 0,
-        mode = 'flying', // 'flying' | 'perched' | 'hugging'
+        mode = 'flying', // 'flying' | 'perched' | 'hugging' | 'chirping'
         tilt = 0,
         hugProgress = 0,
-        happyBlink = false
+        happyBlink = false,
+        chirpOpen = 0,
+        headTiltUp = 0
       } = opts;
 
       const isMale = sex === 'male';
+      const isBaby = sex === 'baby';
 
-      // Authentic Northern Cardinal color palette
-      const colors = isMale
-        ? {
-            bodyMain: '#de1f2c',
-            bodyHighlight: '#f53b47',
-            bodyShadow: '#9e111d',
-            crest: '#e01d2a',
-            crestTip: '#ff424e',
-            wingBase: '#b81422',
-            wingTip: '#7d0d17',
-            wingAccent: '#e62a37',
-            tail: '#ad121e',
-            tailTip: '#7d0d17',
-            mask: '#141113',
-            beakTop: '#f56422',
-            beakBottom: '#d64912'
-          }
-        : {
-            // Female: warm buff-tan / olive-tan body with authentic reddish washes on crest, wings & tail
-            bodyMain: '#c8ab86',
-            bodyHighlight: '#e2cba9',
-            bodyShadow: '#967c5c',
-            crest: '#b38e69',
-            crestTip: '#c9503d', // soft reddish-terracotta crest wash
-            wingBase: '#9c7e5d',
-            wingTip: '#b84839', // warm reddish-orange wash on wing feathers
-            wingAccent: '#d05b46',
-            tail: '#987959',
-            tailTip: '#c24d3b', // warm reddish-orange wash on tail
-            mask: '#4c4540', // softer dark grayish-brown face mask
-            beakTop: '#f46726', // same bright coral-orange adult cardinal bill
-            beakBottom: '#d64c15'
-          };
+      let colors;
+      if (isMale) {
+        colors = {
+          bodyMain: '#de1f2c',
+          bodyHighlight: '#f53b47',
+          bodyShadow: '#9e111d',
+          crest: '#e01d2a',
+          crestTip: '#ff424e',
+          wingBase: '#b81422',
+          wingTip: '#7d0d17',
+          wingAccent: '#e62a37',
+          tail: '#ad121e',
+          tailTip: '#7d0d17',
+          mask: '#141113',
+          beakTop: '#f56422',
+          beakBottom: '#d64912'
+        };
+      } else if (isBaby) {
+        // Juvenile / baby Northern Cardinal: fluffy warm fawn-tan with subtle rosy tint & dark baby beak
+        colors = {
+          bodyMain: '#d2b692',
+          bodyHighlight: '#ead5b8',
+          bodyShadow: '#a38767',
+          crest: '#be9d79',
+          crestTip: '#ca6a54',
+          wingBase: '#a88967',
+          wingTip: '#bf5e4a',
+          wingAccent: '#d17860',
+          tail: '#a38564',
+          tailTip: '#be5b48',
+          mask: '#5c524a',
+          beakTop: '#564d48',    // authentic dark grayish-black juvenile cardinal bill
+          beakBottom: '#3c3531'
+        };
+      } else {
+        // Female: warm buff-tan / olive-tan body with authentic reddish washes & coral-orange bill
+        colors = {
+          bodyMain: '#c8ab86',
+          bodyHighlight: '#e2cba9',
+          bodyShadow: '#967c5c',
+          crest: '#b38e69',
+          crestTip: '#c9503d',
+          wingBase: '#9c7e5d',
+          wingTip: '#b84839',
+          wingAccent: '#d05b46',
+          tail: '#987959',
+          tailTip: '#c24d3b',
+          mask: '#4c4540',
+          beakTop: '#f46726',
+          beakBottom: '#d64c15'
+        };
+      }
 
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(scale * facing, scale);
       ctx.rotate(tilt * facing);
 
-      // Subtle warm drop shadow behind bird so it stands out cleanly on every illustration
       ctx.shadowColor = 'rgba(8, 12, 20, 0.42)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 4;
+      ctx.shadowBlur = isBaby ? 7 : 10;
+      ctx.shadowOffsetY = 3.5;
 
       const flap = Math.sin(wingPhase);
 
@@ -284,34 +370,34 @@
         ctx.restore();
       }
 
-      // 2. Long tapered Northern Cardinal tail
+      // 2. Long tapered Northern Cardinal tail (slightly shorter & cuter on babies)
       ctx.save();
       const tailWag = mode === 'flying' ? flap * 0.08 : Math.sin(wingPhase * 0.35) * 0.04;
+      const tailLen = isBaby ? -25 : -36;
       ctx.translate(-15, 5);
       ctx.rotate((mode === 'flying' ? 0.06 : 0.36) + tailWag);
-      const tailGrad = ctx.createLinearGradient(0, 0, -36, 4);
+      const tailGrad = ctx.createLinearGradient(0, 0, tailLen, 4);
       tailGrad.addColorStop(0, colors.tail);
       tailGrad.addColorStop(0.55, colors.tail);
       tailGrad.addColorStop(1, colors.tailTip);
       ctx.fillStyle = tailGrad;
       ctx.beginPath();
       ctx.moveTo(2, -4);
-      ctx.lineTo(-36, -1);
-      ctx.quadraticCurveTo(-39, 4, -34, 8);
+      ctx.lineTo(tailLen, -1);
+      ctx.quadraticCurveTo(tailLen - 3, 4, tailLen + 2, 8);
       ctx.lineTo(0, 6);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
-      // 3. Tiny feet when perched or hugging
+      // 3. Tiny feet when perched / hugging / chirping
       if (mode !== 'flying') {
         ctx.save();
         ctx.shadowBlur = 0;
         ctx.strokeStyle = '#5c4236';
-        ctx.lineWidth = 2.1;
+        ctx.lineWidth = isBaby ? 2.4 : 2.1;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        // Left & right legs gripping perch
         ctx.moveTo(-3, 14);
         ctx.lineTo(-5, 22);
         ctx.moveTo(-5, 22);
@@ -329,55 +415,64 @@
         ctx.restore();
       }
 
-      // 4. Plump rounded songbird body
+      // 4. Plump rounded songbird body (extra fluffy on babies!)
       const bodyGrad = ctx.createRadialGradient(5, -2, 3, 0, 2, 24);
       bodyGrad.addColorStop(0, colors.bodyHighlight);
       bodyGrad.addColorStop(0.62, colors.bodyMain);
       bodyGrad.addColorStop(1, colors.bodyShadow);
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
-      ctx.ellipse(0, 2, 20, 14.5, mode === 'flying' ? -0.14 : -0.25, 0, Math.PI * 2);
+      const bodyRx = isBaby ? 18.5 : 20;
+      const bodyRy = isBaby ? 15.5 : 14.5;
+      const bodyTilt = mode === 'flying' ? -0.14 : (mode === 'chirping' ? -0.36 : -0.25);
+      ctx.ellipse(0, 2, bodyRx, bodyRy, bodyTilt, 0, Math.PI * 2);
       ctx.fill();
 
       // 5. Head & Prominent Pointed Cardinal Crest
       ctx.save();
-      const headLean = mode === 'hugging' ? hugProgress * 0.14 : 0;
-      const headYOffset = mode === 'hugging' ? (isMale ? -11.5 : -9.2) : -10;
-      const headXOffset = mode === 'hugging' ? lerp(12, 10.5, hugProgress) : 12;
+      const headLean = mode === 'hugging'
+        ? hugProgress * 0.14
+        : (mode === 'chirping' ? -0.24 - headTiltUp * 0.12 : -headTiltUp * 0.12);
+      const headYOffset = mode === 'hugging'
+        ? (isMale ? -11.5 : -9.2)
+        : (mode === 'chirping' ? -13.2 : -10);
+      const headXOffset = mode === 'hugging'
+        ? lerp(12, 10.5, hugProgress)
+        : (mode === 'chirping' ? 10.5 : 12);
       ctx.translate(headXOffset, headYOffset);
       ctx.rotate(headLean);
 
-      // Head circle
-      const headGrad = ctx.createRadialGradient(2, -3, 2, 0, 0, 13);
+      const headRadius = isBaby ? 12.0 : 11.2;
+      const headGrad = ctx.createRadialGradient(2, -3, 2, 0, 0, headRadius + 2);
       headGrad.addColorStop(0, colors.bodyHighlight);
       headGrad.addColorStop(0.7, colors.bodyMain);
       headGrad.addColorStop(1, colors.bodyShadow);
       ctx.fillStyle = headGrad;
       ctx.beginPath();
-      ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, headRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Iconic tall pointed crest swept gracefully backward
-      const crestGrad = ctx.createLinearGradient(2, -4, -13, -24);
+      // Iconic tall pointed cardinal crest (perks higher when sitting up & chirping!)
+      const crestH = isBaby ? -19 : (mode === 'chirping' ? -26.5 : -24);
+      const crestGrad = ctx.createLinearGradient(2, -4, -13, crestH);
       crestGrad.addColorStop(0, colors.crest);
       crestGrad.addColorStop(1, colors.crestTip);
       ctx.fillStyle = crestGrad;
       ctx.beginPath();
       ctx.moveTo(-5, -8);
-      ctx.quadraticCurveTo(-13, -18, -11, -24);
-      ctx.quadraticCurveTo(-3, -21, 5, -10);
+      ctx.quadraticCurveTo(-13, crestH + 6, -11, crestH);
+      ctx.quadraticCurveTo(-3, crestH + 3, 5, -10);
       ctx.closePath();
       ctx.fill();
 
-      // Secondary crest tuft for feathery silhouette
       ctx.beginPath();
       ctx.moveTo(-8, -5);
-      ctx.quadraticCurveTo(-15, -13, -14, -18);
-      ctx.quadraticCurveTo(-7, -15, -3, -7);
+      ctx.quadraticCurveTo(-15, crestH + 10, -14, crestH + 6);
+      ctx.quadraticCurveTo(-7, crestH + 8, -3, -7);
       ctx.closePath();
       ctx.fill();
 
-      // Authentic Face Mask (stark jet-black on male, softer charcoal-gray on female)
+      // Authentic Face Mask
       ctx.shadowBlur = 0;
       ctx.fillStyle = colors.mask;
       ctx.beginPath();
@@ -388,23 +483,46 @@
       ctx.closePath();
       ctx.fill();
 
-      // Stout, cone-shaped bright coral-orange cardinal beak
+      // Animated Stout Conical Cardinal Beak (opens visibly when chirping!)
+      const beakAngle = clamp(chirpOpen, 0, 1) * 0.34;
+      const beakLen = isBaby ? 17.5 : 21.2;
+
+      // Warm dark inner mouth visible when chirping
+      if (beakAngle > 0.04) {
+        ctx.fillStyle = '#5c141c';
+        ctx.beginPath();
+        ctx.moveTo(9.4, -2.5);
+        ctx.lineTo(15.5, -0.2);
+        ctx.lineTo(9.4, 2.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       // Upper mandible
+      ctx.save();
+      ctx.translate(9.5, -0.2);
+      ctx.rotate(-beakAngle);
       ctx.fillStyle = colors.beakTop;
       ctx.beginPath();
-      ctx.moveTo(9.5, -4.4);
-      ctx.quadraticCurveTo(16.5, -4.2, 21.2, -0.5);
-      ctx.lineTo(9.6, 0.2);
+      ctx.moveTo(0, -4.2);
+      ctx.quadraticCurveTo((beakLen - 9.5) * 0.6, -4.0, beakLen - 9.5, -0.3);
+      ctx.lineTo(0, 0.4);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+
       // Lower mandible
+      ctx.save();
+      ctx.translate(9.5, 0.2);
+      ctx.rotate(beakAngle * 0.9);
       ctx.fillStyle = colors.beakBottom;
       ctx.beginPath();
-      ctx.moveTo(9.6, 0.2);
-      ctx.lineTo(19.6, 0.3);
-      ctx.quadraticCurveTo(14.5, 4.0, 9.4, 3.4);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(beakLen - 11.1, 0.2);
+      ctx.quadraticCurveTo((beakLen - 9.5) * 0.48, 3.8, -0.1, 3.2);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
 
       // Expressive Eye (or happy curved blink when hugging!)
       if (happyBlink) {
@@ -417,18 +535,17 @@
       } else {
         ctx.fillStyle = '#09090b';
         ctx.beginPath();
-        ctx.arc(4.8, -2.0, 2.3, 0, Math.PI * 2);
+        ctx.arc(4.8, -2.0, isBaby ? 2.7 : 2.3, 0, Math.PI * 2);
         ctx.fill();
-        // Crisp bright eye catchlight
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(5.5, -2.7, 0.85, 0, Math.PI * 2);
+        ctx.arc(5.5, -2.8, isBaby ? 1.05 : 0.85, 0, Math.PI * 2);
         ctx.fill();
       }
 
       ctx.restore(); // end head
 
-      // 6. Near Wing (flapping in flight, folded when perched, warmly wrapping forward when hugging!)
+      // 6. Near Wing
       ctx.save();
       ctx.shadowBlur = 4;
 
@@ -448,7 +565,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Feather detail lines
         ctx.strokeStyle = 'rgba(255, 240, 225, 0.28)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
@@ -458,7 +574,6 @@
         ctx.lineTo(-17, -9);
         ctx.stroke();
       } else if (mode === 'hugging') {
-        // Warm hugging wing reaching forward and wrapping gently around the partner!
         const reach = easeInOutCubic(hugProgress);
         ctx.translate(lerp(-3, 14, reach), lerp(2, 2.5, reach));
         ctx.rotate(lerp(-0.18, 0.12, reach));
@@ -471,21 +586,21 @@
         ctx.ellipse(lerp(-2, 8, reach), 1.5, lerp(14.5, 20.5, reach), lerp(7.8, 9.2, reach), 0.08, 0, Math.PI * 2);
         ctx.fill();
 
-        // Delicate scalloped feather lines along the hugging wing
         ctx.strokeStyle = 'rgba(255, 244, 225, 0.34)';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(lerp(-2, 8, reach), 1.5, 12, -0.45, 0.75);
         ctx.stroke();
       } else {
-        // Neatly folded perched wing
+        // Neatly folded wing (slightly perky flutter when chirping!)
+        const perk = mode === 'chirping' ? -0.1 * chirpOpen : 0;
         const foldGrad = ctx.createLinearGradient(-16, -2, 8, 8);
         foldGrad.addColorStop(0, colors.wingTip);
         foldGrad.addColorStop(0.5, colors.wingBase);
         foldGrad.addColorStop(1, colors.wingAccent);
         ctx.fillStyle = foldGrad;
         ctx.beginPath();
-        ctx.ellipse(-4, 2, 14.5, 7.6, -0.22, 0, Math.PI * 2);
+        ctx.ellipse(-4, 2, 14.5, 7.6, -0.22 + perk, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -503,8 +618,8 @@
       const h = this.height;
       const fontSize1 = Math.max(30, Math.min(Math.round(w * 0.135), 74));
       const fontSize2 = Math.max(32, Math.min(Math.round(w * 0.145), 80));
-      const y1 = h * 0.225;
-      const y2 = h * 0.395;
+      const y1 = h * 0.22;
+      const y2 = h * 0.385;
 
       const shimmer = 0.92 + 0.08 * Math.sin(elapsed * 2.8);
 
@@ -523,7 +638,6 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        // Rich dark glow backdrop so gold script pops over every card painting
         ctx.save();
         ctx.shadowColor = 'rgba(10, 8, 12, 0.88)';
         ctx.shadowBlur = 16;
@@ -534,7 +648,6 @@
         ctx.strokeText(text, w * 0.5, cy);
         ctx.restore();
 
-        // Warm illuminated champagne-gold fill
         const grad = ctx.createLinearGradient(0, cy - fontSize * 0.45, 0, cy + fontSize * 0.45);
         grad.addColorStop(0, '#fffbe6');
         grad.addColorStop(0.42, '#f9df94');
@@ -576,7 +689,6 @@
         ctx.globalAlpha = alpha;
         ctx.fillStyle = sp.warmRose ? '#ffd2c4' : '#fff2be';
         ctx.translate(sp.x, sp.y);
-        // 4-point star sparkle
         ctx.beginPath();
         for (let k = 0; k < 8; k++) {
           const rad = k % 2 === 0 ? r * 2.1 : r * 0.42;
@@ -624,39 +736,76 @@
       }
     }
 
+    drawChirpNotes(ctx, dt) {
+      for (let i = this.chirpNotes.length - 1; i >= 0; i--) {
+        const cn = this.chirpNotes[i];
+        cn.life += dt;
+        if (cn.life >= cn.maxLife) {
+          this.chirpNotes.splice(i, 1);
+          continue;
+        }
+        cn.x += (cn.vx + Math.sin(cn.life * 4.5 + cn.phase) * 8) * dt;
+        cn.y += cn.vy * dt;
+
+        const p = cn.life / cn.maxLife;
+        const alpha = p < 0.18 ? p / 0.18 : Math.max(0, 1 - (p - 0.18) / 0.82);
+
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.96;
+        ctx.font = `700 ${Math.round(cn.size)}px 'Plus Jakarta Sans', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(12, 8, 6, 0.85)';
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = '#fff3be';
+        ctx.fillText(cn.symbol, cn.x, cn.y);
+        ctx.restore();
+      }
+    }
+
     /* ------------------------------------------------------------------------
-       Compute Male Cardinal Flight Path during Phase 1 (0s -> 5.0s)
+       Male Cardinal 7-Second Extended Aerial Flight Path (0.0s -> 7.0s)
        ------------------------------------------------------------------------ */
     getMaleFlightPos(tNorm) {
       const w = this.width;
       const h = this.height;
-      // Smooth 3-segment sweeping aerial tour across the whole card image
-      if (tNorm < 0.34) {
-        const u = tNorm / 0.34;
+
+      if (tNorm < 0.25) {
+        const u = tNorm / 0.25;
         return cubicBezier(
-          { x: -0.06 * w, y: 0.42 * h },
-          { x: 0.22 * w, y: 0.14 * h },
-          { x: 0.68 * w, y: 0.16 * h },
-          { x: 0.82 * w, y: 0.46 * h },
+          { x: -0.06 * w, y: 0.44 * h },
+          { x: 0.20 * w, y: 0.12 * h },
+          { x: 0.66 * w, y: 0.14 * h },
+          { x: 0.84 * w, y: 0.40 * h },
           u
         );
       }
-      if (tNorm < 0.68) {
-        const u = (tNorm - 0.34) / 0.34;
+      if (tNorm < 0.50) {
+        const u = (tNorm - 0.25) / 0.25;
         return cubicBezier(
-          { x: 0.82 * w, y: 0.46 * h },
-          { x: 0.90 * w, y: 0.72 * h },
-          { x: 0.34 * w, y: 0.76 * h },
-          { x: 0.20 * w, y: 0.54 * h },
+          { x: 0.84 * w, y: 0.40 * h },
+          { x: 0.92 * w, y: 0.70 * h },
+          { x: 0.36 * w, y: 0.78 * h },
+          { x: 0.16 * w, y: 0.56 * h },
           u
         );
       }
-      const u = (tNorm - 0.68) / 0.32;
+      if (tNorm < 0.76) {
+        const u = (tNorm - 0.50) / 0.26;
+        return cubicBezier(
+          { x: 0.16 * w, y: 0.56 * h },
+          { x: 0.08 * w, y: 0.28 * h },
+          { x: 0.58 * w, y: 0.22 * h },
+          { x: 0.78 * w, y: 0.54 * h },
+          u
+        );
+      }
+      const u = (tNorm - 0.76) / 0.24;
       return cubicBezier(
-        { x: 0.20 * w, y: 0.54 * h },
-        { x: 0.08 * w, y: 0.34 * h },
-        { x: 0.52 * w, y: 0.26 * h },
-        { x: 0.21 * w, y: 0.225 * h },
+        { x: 0.78 * w, y: 0.54 * h },
+        { x: 0.72 * w, y: 0.72 * h },
+        { x: 0.30 * w, y: 0.44 * h },
+        { x: 0.21 * w, y: 0.22 * h },
         u
       );
     }
@@ -681,18 +830,24 @@
       const h = this.height;
       ctx.clearRect(0, 0, w, h);
 
-      const birdScale = clamp(w / 540, 0.68, 1.18);
-      const perchY = h * 0.785;
+      // Sized so Dad + Mom + all 10 baby cardinals fit comfortably across the snowy pine branch
+      const birdScale = clamp(w / 520, 0.58, 1.12);
+      const babyScale = birdScale * 0.55;
+      const perchBaseY = h * 0.79;
 
-      // Timeline landmarks (in seconds)
-      const T_FLY_END = 5.0;
-      const T_MERRY_END = 6.75;
-      const T_LOOP_END = 7.25;
-      const T_XMAS_END = 9.25;
-      const T_MALE_LAND = 10.15;
-      const T_FEMALE_START = 9.95;
-      const T_FEMALE_LAND = 12.15;
-      const T_HUG_DONE = 13.15;
+      // Choreography timeline (seconds)
+      const T_FLY_END = 7.0;        // Male flies for ~7 seconds (+2s longer)
+      const T_MERRY_END = 8.75;     // Male writes "Merry"
+      const T_LOOP_END = 9.25;      // Smooth loop to second line
+      const T_XMAS_END = 11.25;     // Male writes "Christmas"
+      const T_MALE_LAND = 12.15;    // Male perches on snowy pine branch
+      const T_FEMALE_START = 11.95; // Tan female cardinal flies in from right
+      const T_FEMALE_LAND = 14.15;  // Female lands beside male
+      const T_HUG_DONE = 15.15;     // Full cozy hug achieved
+      const T_SITUP_START = 17.55;  // Parents release hug & sit up tall
+      const T_CHIRP_START = 18.10;  // Parents chirp loudly to call the 10 baby cardinals
+      const T_BABIES_START = 18.65; // First of 10 baby cardinals flies in!
+      const T_CHIRP_END = 21.10;    // Parents finish calling chirp as babies arrive
 
       // 1. Spelled "Merry Christmas" progress
       let merryProgress = 0;
@@ -704,17 +859,20 @@
         christmasProgress = clamp((elapsed - T_LOOP_END) / (T_XMAS_END - T_LOOP_END), 0, 1);
       }
 
-      // Draw pine perch fading in gently as male approaches landing
+      // Draw wide snow-dusted evergreen pine branch fading in as male approaches landing
       const perchAlpha = clamp((elapsed - (T_XMAS_END + 0.1)) / 0.85, 0, 1);
-      this.drawPinePerch(ctx, w * 0.5, perchY + 22 * birdScale, birdScale, perchAlpha);
+      const twigCenterY = perchBaseY + 22 * birdScale;
+      this.drawPinePerch(ctx, w * 0.5, twigCenterY, birdScale, perchAlpha);
 
       // Draw shimmering "Merry Christmas" script
       this.drawSpelledGreeting(ctx, merryProgress, christmasProgress, elapsed);
 
+      // Helper: exact perched Y for a bird at localX so feet rest squarely on the arched twig
+      const perchedYAt = (localX, sc) => twigCenterY + this.getTwigArcY(localX) * birdScale - 22 * sc;
+
       // 2. Compute Male Red Cardinal state
       let male = null;
       if (elapsed < T_FLY_END) {
-        // Phase 1: Joyful 5-second flight around the scene
         const p = this.getMaleFlightPos(elapsed / T_FLY_END);
         const facing = p.dx >= 0 ? 1 : -1;
         const tilt = clamp(Math.atan2(p.dy, Math.abs(p.dx)) * 0.42, -0.35, 0.35);
@@ -727,10 +885,9 @@
           wingPhase: elapsed * 18
         };
       } else if (elapsed < T_MERRY_END) {
-        // Phase 2A: Writing "Merry" left -> right
         const u = (elapsed - T_FLY_END) / (T_MERRY_END - T_FLY_END);
         const mx = lerp(w * 0.21, w * 0.81, u);
-        const my = h * 0.225 + Math.sin(u * Math.PI * 5) * (h * 0.022);
+        const my = h * 0.22 + Math.sin(u * Math.PI * 5) * (h * 0.022);
         male = {
           x: mx,
           y: my,
@@ -740,13 +897,12 @@
           wingPhase: elapsed * 20
         };
       } else if (elapsed < T_LOOP_END) {
-        // Graceful dip to start of "Christmas"
         const u = easeInOutCubic((elapsed - T_MERRY_END) / (T_LOOP_END - T_MERRY_END));
         const p = cubicBezier(
-          { x: w * 0.81, y: h * 0.225 },
-          { x: w * 0.88, y: h * 0.31 },
-          { x: w * 0.28, y: h * 0.31 },
-          { x: w * 0.12, y: h * 0.395 },
+          { x: w * 0.81, y: h * 0.22 },
+          { x: w * 0.88, y: h * 0.305 },
+          { x: w * 0.28, y: h * 0.305 },
+          { x: w * 0.12, y: h * 0.385 },
           u
         );
         male = {
@@ -758,10 +914,9 @@
           wingPhase: elapsed * 20
         };
       } else if (elapsed < T_XMAS_END) {
-        // Phase 2B: Writing "Christmas" left -> right
         const u = (elapsed - T_LOOP_END) / (T_XMAS_END - T_LOOP_END);
         const mx = lerp(w * 0.12, w * 0.89, u);
-        const my = h * 0.395 + Math.sin(u * Math.PI * 7) * (h * 0.02);
+        const my = h * 0.385 + Math.sin(u * Math.PI * 7) * (h * 0.02);
         male = {
           x: mx,
           y: my,
@@ -771,13 +926,13 @@
           wingPhase: elapsed * 20
         };
       } else if (elapsed < T_MALE_LAND) {
-        // Swoop down gracefully to perch on the left side of the pine sprig
         const u = easeOutCubic((elapsed - T_XMAS_END) / (T_MALE_LAND - T_XMAS_END));
+        const targetLocalX = -34;
         const p = cubicBezier(
-          { x: w * 0.89, y: h * 0.395 },
-          { x: w * 0.78, y: h * 0.58 },
-          { x: w * 0.56, y: h * 0.65 },
-          { x: w * 0.435, y: perchY },
+          { x: w * 0.89, y: h * 0.385 },
+          { x: w * 0.78, y: h * 0.56 },
+          { x: w * 0.56, y: h * 0.64 },
+          { x: w * 0.5 + targetLocalX * birdScale, y: perchedYAt(targetLocalX, birdScale) },
           u
         );
         male = {
@@ -789,24 +944,25 @@
           wingPhase: elapsed * 18
         };
       } else if (elapsed < T_FEMALE_LAND) {
-        // Perched happily looking right, waiting for the female cardinal
+        const localX = -34;
         male = {
-          x: w * 0.435,
-          y: perchY + Math.sin(elapsed * 3.2) * 1.2,
+          x: w * 0.5 + localX * birdScale,
+          y: perchedYAt(localX, birdScale) + Math.sin(elapsed * 3.2) * 1.1,
           facing: 1,
           tilt: 0,
           mode: 'perched',
           wingPhase: elapsed * 4
         };
-      } else {
-        // Phase 4: Step tenderly inward and hug!
+      } else if (elapsed < T_SITUP_START) {
+        // Cozy wing-wrapped hug with Female!
         const hugP = easeInOutCubic((elapsed - T_FEMALE_LAND) / (T_HUG_DONE - T_FEMALE_LAND));
-        const cuddleSway = hugP > 0.9 ? Math.sin((elapsed - T_HUG_DONE) * 2.2) * 0.045 : 0;
-        const blinkCycle = (elapsed - T_HUG_DONE) % 4.2;
-        const happyBlink = hugP > 0.85 && blinkCycle > 0.6 && blinkCycle < 2.2;
+        const cuddleSway = hugP > 0.9 ? Math.sin((elapsed - T_HUG_DONE) * 2.2) * 0.04 : 0;
+        const blinkCycle = (elapsed - T_HUG_DONE) % 3.4;
+        const happyBlink = hugP > 0.82 && blinkCycle > 0.3 && blinkCycle < 1.9;
+        const localX = lerp(-34, -23.5, hugP);
         male = {
-          x: lerp(w * 0.435, w * 0.5 - 23.5 * birdScale, hugP),
-          y: perchY - Math.sin(hugP * Math.PI) * 5,
+          x: w * 0.5 + localX * birdScale,
+          y: perchedYAt(localX, birdScale) - Math.sin(hugP * Math.PI) * 4,
           facing: 1,
           tilt: hugP * 0.11 + cuddleSway,
           mode: 'hugging',
@@ -814,19 +970,50 @@
           happyBlink,
           wingPhase: elapsed * 2
         };
+      } else if (elapsed < T_CHIRP_END) {
+        // Sit up tall & chirp joyfully to call the 10 baby cardinals!
+        const sitU = easeOutCubic((elapsed - T_SITUP_START) / 0.55);
+        const localX = lerp(-23.5, -24.5, sitU);
+        const isChirping = elapsed >= T_CHIRP_START;
+        const chirpPulse = isChirping ? Math.pow(Math.max(0, Math.sin((elapsed - T_CHIRP_START) * 11)), 1.4) : 0;
+        male = {
+          x: w * 0.5 + localX * birdScale,
+          y: perchedYAt(localX, birdScale) - sitU * 2.5 - chirpPulse * 2.0,
+          facing: 1,
+          tilt: lerp(0.11, -0.05, sitU),
+          mode: 'chirping',
+          chirpOpen: chirpPulse,
+          headTiltUp: sitU * 0.7 + chirpPulse * 0.3,
+          wingPhase: elapsed * 5
+        };
+      } else {
+        // Proud Dad sitting happily in the center with Mom & all 10 babies!
+        const localX = -24.5;
+        const happyChirpCycle = (elapsed - T_CHIRP_END) % 5.5;
+        const happyChirp = happyChirpCycle < 0.7 ? Math.max(0, Math.sin(happyChirpCycle * 14)) * 0.7 : 0;
+        male = {
+          x: w * 0.5 + localX * birdScale,
+          y: perchedYAt(localX, birdScale) + Math.sin(elapsed * 2.4) * 1.0,
+          facing: 1,
+          tilt: 0.02,
+          mode: happyChirp > 0.1 ? 'chirping' : 'perched',
+          chirpOpen: happyChirp,
+          headTiltUp: happyChirp * 0.4,
+          wingPhase: elapsed * 3
+        };
       }
 
       // 3. Compute Female Tan Cardinal state
       let female = null;
       if (elapsed >= T_FEMALE_START) {
         if (elapsed < T_FEMALE_LAND) {
-          // Sweeps gracefully in from the right edge to land beside the male
           const u = easeOutCubic((elapsed - T_FEMALE_START) / (T_FEMALE_LAND - T_FEMALE_START));
+          const targetLocalX = 34;
           const p = cubicBezier(
             { x: w * 1.09, y: h * 0.28 },
             { x: w * 0.92, y: h * 0.46 },
             { x: w * 0.72, y: h * 0.56 },
-            { x: w * 0.565, y: perchY },
+            { x: w * 0.5 + targetLocalX * birdScale, y: perchedYAt(targetLocalX, birdScale) },
             u
           );
           female = {
@@ -837,15 +1024,16 @@
             mode: 'flying',
             wingPhase: elapsed * 18 + 1.1
           };
-        } else {
-          // Steps tenderly inward and hugs the male cardinal!
+        } else if (elapsed < T_SITUP_START) {
+          // Warm wing-wrapped hug with Male!
           const hugP = easeInOutCubic((elapsed - T_FEMALE_LAND) / (T_HUG_DONE - T_FEMALE_LAND));
-          const cuddleSway = hugP > 0.9 ? Math.sin((elapsed - T_HUG_DONE) * 2.2) * 0.045 : 0;
-          const blinkCycle = (elapsed - T_HUG_DONE) % 4.2;
-          const happyBlink = hugP > 0.85 && blinkCycle > 0.6 && blinkCycle < 2.2;
+          const cuddleSway = hugP > 0.9 ? Math.sin((elapsed - T_HUG_DONE) * 2.2) * 0.04 : 0;
+          const blinkCycle = (elapsed - T_HUG_DONE) % 3.4;
+          const happyBlink = hugP > 0.82 && blinkCycle > 0.3 && blinkCycle < 1.9;
+          const localX = lerp(34, 23.5, hugP);
           female = {
-            x: lerp(w * 0.565, w * 0.5 + 23.5 * birdScale, hugP),
-            y: perchY - Math.sin(hugP * Math.PI) * 5,
+            x: w * 0.5 + localX * birdScale,
+            y: perchedYAt(localX, birdScale) - Math.sin(hugP * Math.PI) * 4,
             facing: -1,
             tilt: -hugP * 0.11 + cuddleSway,
             mode: 'hugging',
@@ -853,10 +1041,97 @@
             happyBlink,
             wingPhase: elapsed * 2
           };
+        } else if (elapsed < T_CHIRP_END) {
+          // Sit up tall & chirp joyfully to call the 10 baby cardinals!
+          const sitU = easeOutCubic((elapsed - T_SITUP_START) / 0.55);
+          const localX = lerp(23.5, 24.5, sitU);
+          const isChirping = elapsed >= T_CHIRP_START;
+          const chirpPulse = isChirping ? Math.pow(Math.max(0, Math.sin((elapsed - T_CHIRP_START) * 11 + 1.1)), 1.4) : 0;
+          female = {
+            x: w * 0.5 + localX * birdScale,
+            y: perchedYAt(localX, birdScale) - sitU * 2.5 - chirpPulse * 2.0,
+            facing: -1,
+            tilt: lerp(-0.11, 0.05, sitU),
+            mode: 'chirping',
+            chirpOpen: chirpPulse,
+            headTiltUp: sitU * 0.7 + chirpPulse * 0.3,
+            wingPhase: elapsed * 5
+          };
+        } else {
+          // Proud Mom sitting happily beside Dad & all 10 babies!
+          const localX = 24.5;
+          const happyChirpCycle = (elapsed - T_CHIRP_END + 2.4) % 5.5;
+          const happyChirp = happyChirpCycle < 0.7 ? Math.max(0, Math.sin(happyChirpCycle * 14)) * 0.7 : 0;
+          female = {
+            x: w * 0.5 + localX * birdScale,
+            y: perchedYAt(localX, birdScale) + Math.sin(elapsed * 2.4 + 0.9) * 1.0,
+            facing: -1,
+            tilt: -0.02,
+            mode: happyChirp > 0.1 ? 'chirping' : 'perched',
+            chirpOpen: happyChirp,
+            headTiltUp: happyChirp * 0.4,
+            wingPhase: elapsed * 3
+          };
         }
       }
 
-      // 4. Emit magical sparkles & cuddle hearts
+      // 4. Compute the 10 Baby Cardinals flying in & perching beside Mom & Dad!
+      const activeBabies = [];
+      if (elapsed >= T_BABIES_START) {
+        for (const b of this.babies) {
+          const bStart = T_BABIES_START + b.startOffset;
+          if (elapsed < bStart) continue;
+
+          const bTime = elapsed - bStart;
+          const targetX = w * 0.5 + b.offsetX * birdScale;
+          const targetY = perchedYAt(b.offsetX, babyScale);
+          const faceInward = b.side === -1 ? 1 : -1;
+
+          if (bTime < b.flightDur) {
+            const u = easeOutCubic(bTime / b.flightDur);
+            const entryX = b.side === -1 ? -0.07 * w : 1.07 * w;
+            const ctrl1X = b.side === -1 ? 0.14 * w : 0.86 * w;
+            const ctrl2X = lerp(entryX, targetX, 0.78);
+            const ctrl2Y = h * (0.48 + (b.slotIdx % 2) * 0.1);
+            const p = cubicBezier(
+              { x: entryX, y: h * b.entryY },
+              { x: ctrl1X, y: h * (b.entryY + 0.12) },
+              { x: ctrl2X, y: ctrl2Y },
+              { x: targetX, y: targetY },
+              u
+            );
+            activeBabies.push({
+              x: p.x,
+              y: p.y + Math.sin(elapsed * 18 + b.bobPhase) * 2.2,
+              facing: p.dx >= 0 ? 1 : -1,
+              tilt: clamp(p.dy * 0.0004, -0.25, 0.25),
+              mode: 'flying',
+              wingPhase: elapsed * 24 + b.bobPhase
+            });
+            if (Math.random() < dt * 7) {
+              this.spawnSparkle(p.x, p.y, b.warmTint > 0.4, false);
+            }
+          } else {
+            // Adorable landing bounce & happy perched bob/chirp right next to Mom & Dad!
+            const landedFor = bTime - b.flightDur;
+            const landBounce = landedFor < 0.35 ? -Math.sin((landedFor / 0.35) * Math.PI) * 5.5 : 0;
+            const chirpCycle = (elapsed + b.chirpPhase) % 4.6;
+            const babyChirp = chirpCycle < 0.55 ? Math.max(0, Math.sin(chirpCycle * 18)) * 0.85 : 0;
+            activeBabies.push({
+              x: targetX,
+              y: targetY + landBounce + Math.sin(elapsed * 3.1 + b.bobPhase) * 0.9,
+              facing: faceInward,
+              tilt: 0,
+              mode: babyChirp > 0.15 ? 'chirping' : 'perched',
+              chirpOpen: babyChirp,
+              headTiltUp: babyChirp * 0.5,
+              wingPhase: elapsed * 4 + b.bobPhase
+            });
+          }
+        }
+      }
+
+      // 5. Emit sparkles, hug hearts, and parent calling chirp notes!
       this.sparkleAccum += dt;
       const isWriting = (elapsed >= T_FLY_END && elapsed <= T_MERRY_END)
         || (elapsed >= T_LOOP_END && elapsed <= T_XMAS_END);
@@ -869,13 +1144,34 @@
         this.spawnSparkle(female.x + 12 * birdScale, female.y + 4, true, false);
       }
 
-      if (elapsed >= this.nextHeartAt) {
-        this.spawnHeart(w * 0.5, perchY - 26 * birdScale);
-        this.nextHeartAt = elapsed + 0.85 + Math.random() * 0.7;
+      // Floating hearts during hug AND gently once the full family is gathered
+      const inHug = elapsed >= T_FEMALE_LAND + 0.5 && elapsed < T_SITUP_START;
+      const familyGathered = elapsed >= T_BABIES_START + 3.2;
+      if ((inHug || familyGathered) && elapsed >= this.nextHeartAt) {
+        this.spawnHeart(w * 0.5, perchedYAt(0, birdScale) - 24 * birdScale);
+        this.nextHeartAt = elapsed + (inHug ? 0.75 : 1.9) + Math.random() * 0.7;
       }
 
-      // 5. Render particles behind/around birds + both cardinals
+      // Musical chirp notes rising from BOTH parents while calling their babies!
+      if (elapsed >= T_CHIRP_START && elapsed <= T_CHIRP_END && elapsed >= this.nextChirpNoteAt) {
+        if (male) {
+          this.spawnChirpNote(male.x + 18 * birdScale, male.y - 18 * birdScale, -0.8);
+        }
+        if (female) {
+          this.spawnChirpNote(female.x - 18 * birdScale, female.y - 18 * birdScale, 0.8);
+        }
+        this.nextChirpNoteAt = elapsed + 0.42;
+      }
+
+      // 6. Render sparkles, babies, parents, hearts & chirp notes
       this.drawSparkles(ctx, dt);
+
+      // Draw perched babies behind/beside parents cleanly, flying babies on top
+      for (const b of activeBabies) {
+        if (b.mode !== 'flying') {
+          this.drawCardinal(ctx, { ...b, scale: babyScale, sex: 'baby' });
+        }
+      }
 
       if (male) {
         this.drawCardinal(ctx, { ...male, scale: birdScale, sex: 'male' });
@@ -884,7 +1180,14 @@
         this.drawCardinal(ctx, { ...female, scale: birdScale, sex: 'female' });
       }
 
+      for (const b of activeBabies) {
+        if (b.mode === 'flying') {
+          this.drawCardinal(ctx, { ...b, scale: babyScale, sex: 'baby' });
+        }
+      }
+
       this.drawHearts(ctx, dt);
+      this.drawChirpNotes(ctx, dt);
 
       this.rafId = window.requestAnimationFrame((ts) => this.loop(ts));
     }

@@ -243,7 +243,7 @@
     }
 
     if (!isViewer) {
-      hideEnvelopeMusicBanner(true);
+      hideEnvelopeMusicBanner('immediate');
       if (cardinalScene) cardinalScene.stop();
       if (window.HolidayMusicBox && window.HolidayMusicBox.isPlaying) {
         window.HolidayMusicBox.stop();
@@ -352,40 +352,46 @@
   }
 
   /* --------------------------------------------------------------------------
-     Envelope "Turn Music On" Banner (slowly disappears after 3 seconds)
+     Envelope "Turn Music On" Banner
+     Visible for 3 seconds, then slowly fades out over 3 seconds and stays gone
      -------------------------------------------------------------------------- */
-  function hideEnvelopeMusicBanner(immediate = false) {
+  function hideEnvelopeMusicBanner(mode = 'slow') {
     window.clearTimeout(bannerFadeTimer);
     window.clearTimeout(bannerHideTimer);
     bannerFadeTimer = null;
     bannerHideTimer = null;
 
     if (!els.envelopeMusicBanner) return;
-    if (immediate) {
-      els.envelopeMusicBanner.classList.remove('fading-out');
+    if (mode === 'immediate') {
       els.envelopeMusicBanner.hidden = true;
+      els.envelopeMusicBanner.classList.remove('fading-out', 'fading-fast');
     } else if (!els.envelopeMusicBanner.hidden) {
-      els.envelopeMusicBanner.classList.add('fading-out');
+      const fadeClass = mode === 'fast' ? 'fading-fast' : 'fading-out';
+      const fadeDurationMs = mode === 'fast' ? 480 : 3050;
+      els.envelopeMusicBanner.classList.remove('fading-out', 'fading-fast');
+      els.envelopeMusicBanner.classList.add(fadeClass);
       bannerHideTimer = window.setTimeout(() => {
         els.envelopeMusicBanner.hidden = true;
-        els.envelopeMusicBanner.classList.remove('fading-out');
-      }, 1650);
+      }, fadeDurationMs);
     }
   }
 
   function showEnvelopeMusicBanner() {
     if (!els.envelopeMusicBanner) return;
-    hideEnvelopeMusicBanner(true);
+    hideEnvelopeMusicBanner('immediate');
 
     // If music is already on, no need to prompt again
     if (window.HolidayMusicBox && window.HolidayMusicBox.isPlaying) return;
 
-    els.envelopeMusicBanner.classList.remove('fading-out');
+    els.envelopeMusicBanner.classList.remove('fading-out', 'fading-fast');
     els.envelopeMusicBanner.hidden = false;
 
-    // Slowly fade away after 3 seconds
+    // Force browser style flush so opacity starts cleanly at 1 before scheduling fade
+    void els.envelopeMusicBanner.offsetWidth;
+
+    // Stay actively visible for 3 seconds, then slowly disappear over 3 seconds
     bannerFadeTimer = window.setTimeout(() => {
-      hideEnvelopeMusicBanner(false);
+      hideEnvelopeMusicBanner('slow');
     }, 3000);
   }
 
@@ -432,7 +438,7 @@
   function triggerEnvelopeOpen() {
     if (state.envelopeOpening || state.envelopeOpened) return;
     state.envelopeOpening = true;
-    hideEnvelopeMusicBanner(true);
+    hideEnvelopeMusicBanner('immediate');
 
     els.envelopeBtn.classList.add('opening');
 
@@ -663,7 +669,7 @@
       if (window.HolidayMusicBox) {
         window.HolidayMusicBox.start();
       }
-      hideEnvelopeMusicBanner(false);
+      hideEnvelopeMusicBanner('fast');
     });
     els.btnReplayEnvelope.addEventListener('click', replayEnvelope);
     els.btnProceedToSend.addEventListener('click', openSendView);
