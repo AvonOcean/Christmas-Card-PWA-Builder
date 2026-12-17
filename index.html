@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>Christmas Card Studio</title>
+  <meta name="description" content="Create and send animated storybook Christmas cards from your iPad." />
+
+  <!-- iPad / iOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Christmas Cards" />
+  <meta name="theme-color" content="#0e1d2f" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <!-- Icons & Manifest -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon.png" />
+
+  <!-- Elegant Calligraphic & Storybook Typography (with graceful offline serif/cursive fallbacks) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Animated Falling Snow, Twinkling Moving Stars & Sparkles Canvas -->
+  <canvas id="holiday-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main App Shell -->
+  <div id="app" class="app-shell">
+
+    <!-- ==================== VIEW 1: HOME ==================== -->
+    <section id="view-home" class="view view-home active" aria-label="Welcome">
+      <div class="home-card glass-panel">
+        <div class="home-icon-wrap">
+          <img src="./assets/icons/icon-192.png" alt="Christmas Card Studio Icon" class="home-app-icon" width="116" height="116" />
+          <div class="icon-halo" aria-hidden="true"></div>
+        </div>
+        <h1 class="script-title home-title">Christmas Card Studio</h1>
+        <p class="home-subtitle">
+          Craft a warm, animated storybook Christmas card with falling snow, twinkling stars, and your personal heartfelt message.
+        </p>
+        <button id="btn-start-create" class="btn btn-primary btn-hero" type="button">
+          <span class="btn-sparkle" aria-hidden="true">✦</span>
+          <span>Create a New Christmas Card</span>
+          <span class="btn-sparkle" aria-hidden="true">✦</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: THEME SELECTION ==================== -->
+    <section id="view-themes" class="view view-themes" aria-label="Choose a Theme" hidden>
+      <header class="step-header">
+        <button class="btn-back" data-action="go-home" type="button" aria-label="Back to Home">
+          <span aria-hidden="true">‹</span> Home
+        </button>
+        <div class="step-heading">
+          <span class="step-badge">Step 1 of 4</span>
+          <h2 class="script-heading">Choose a Card Theme</h2>
+        </div>
+        <div class="header-spacer" aria-hidden="true"></div>
+      </header>
+
+      <div class="themes-grid" id="themes-grid" role="list">
+        <!-- Populated dynamically by js/app.js -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: PERSONALIZE MESSAGE ==================== -->
+    <section id="view-personalize" class="view view-personalize" aria-label="Personalize Your Card" hidden>
+      <header class="step-header">
+        <button class="btn-back" data-action="go-themes" type="button" aria-label="Back to Themes">
+          <span aria-hidden="true">‹</span> Themes
+        </button>
+        <div class="step-heading">
+          <span class="step-badge">Step 2 of 4</span>
+          <h2 class="script-heading">Personalize Your Card</h2>
+        </div>
+        <div class="header-spacer" aria-hidden="true"></div>
+      </header>
+
+      <div class="personalize-layout">
+        <!-- Selected Theme Preview -->
+        <aside class="selected-theme-panel glass-panel">
+          <div class="selected-art-frame">
+            <img id="personalize-theme-img" src="" alt="Selected Christmas Theme" />
+          </div>
+          <div class="selected-theme-meta">
+            <span class="meta-label">Selected Theme</span>
+            <h3 id="personalize-theme-name" class="serif-subheading">Christmas Tree</h3>
+            <button class="btn-link" data-action="go-themes" type="button">Change Theme</button>
+          </div>
+        </aside>
+
+        <!-- Parchment Stationery Writing Area -->
+        <div class="stationery-composer">
+          <div class="stationery-inner">
+            <div class="stationery-ornament" aria-hidden="true">❄ ✦ ❄</div>
+
+            <div class="name-row">
+              <label class="field-group">
+                <span class="field-label">To <small>(Optional)</small></span>
+                <input
+                  id="input-to"
+                  type="text"
+                  maxlength="50"
+                  placeholder="e.g., Dear Family, Grandma & Grandpa"
+                  class="stationery-input script-input"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label class="field-group">
+                <span class="field-label">From <small>(Optional)</small></span>
+                <input
+                  id="input-from"
+                  type="text"
+                  maxlength="50"
+                  placeholder="e.g., With love, Sarah"
+                  class="stationery-input script-input"
+                  autocomplete="off"
+                />
+              </label>
+            </div>
+
+            <label class="field-group message-group">
+              <div class="label-row">
+                <span class="field-label">Your Christmas Message</span>
+                <span id="char-count" class="char-count">0 / 450</span>
+              </div>
+              <textarea
+                id="input-message"
+                rows="5"
+                maxlength="450"
+                class="stationery-textarea calligraphy-text"
+                placeholder="Write your warm Christmas wishes here..."
+              ></textarea>
+            </label>
+
+            <div class="inspiration-bar">
+              <span class="inspiration-label">Need inspiration?</span>
+              <div class="inspiration-chips" id="inspiration-chips">
+                <button type="button" class="chip" data-preset="May the magic of Christmas fill your home with warmth, laughter, and cherished memories that glow all year long.">Warm Wishes</button>
+                <button type="button" class="chip" data-preset="Wishing you peace, joy, and cozy winter nights surrounded by the people you love most. Merry Christmas!">Cozy &amp; Classic</button>
+                <button type="button" class="chip" data-preset="Sending you starry skies, gentle snowfalls, and all the wonder of the season from our hearts to yours.">Starry Magic</button>
+              </div>
+            </div>
+
+            <p id="personalize-error" class="form-error" role="alert" hidden></p>
+
+            <div class="composer-actions">
+              <button id="btn-done-writing" class="btn btn-primary btn-large" type="button">
+                <span>Done Writing</span>
+                <span aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: READY TO PREVIEW ==================== -->
+    <section id="view-ready" class="view view-ready" aria-label="Card Ready to Preview" hidden>
+      <header class="step-header">
+        <button class="btn-back" data-action="go-personalize" type="button" aria-label="Back to Edit Text">
+          <span aria-hidden="true">‹</span> Edit Text
+        </button>
+        <div class="step-heading">
+          <span class="step-badge">Step 3 of 4</span>
+          <h2 class="script-heading">Your Card is Ready</h2>
+        </div>
+        <div class="header-spacer" aria-hidden="true"></div>
+      </header>
+
+      <div class="ready-card glass-panel">
+        <div class="ready-thumb-wrap">
+          <img id="ready-theme-img" src="" alt="Your chosen Christmas card scene" />
+          <div class="ready-badge">Animated Snow &amp; Stars Included</div>
+        </div>
+        <div class="ready-summary">
+          <h3 id="ready-title" class="script-subheading">Merry Christmas!</h3>
+          <p id="ready-excerpt" class="ready-excerpt calligraphy-text"></p>
+          <p id="ready-from" class="ready-from"></p>
+        </div>
+
+        <div class="ready-actions">
+          <button id="btn-preview-recipient" class="btn btn-primary btn-hero" type="button">
+            <span aria-hidden="true">✉</span>
+            <span>Preview Card as Recipient</span>
+          </button>
+          <div class="ready-secondary-row">
+            <button class="btn btn-secondary" data-action="go-personalize" type="button">Edit Message</button>
+            <button class="btn btn-gold-outline" data-action="go-send" type="button">Continue to Email →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: RECIPIENT / PREVIEW EXPERIENCE ==================== -->
+    <section id="view-viewer" class="view view-viewer" aria-label="Christmas Card Viewer" hidden>
+      <!-- Top utility bar inside viewer -->
+      <div class="viewer-top-bar">
+        <div id="preview-banner" class="preview-pill" hidden>
+          <span class="dot" aria-hidden="true"></span> Recipient Preview Mode
+        </div>
+        <div class="viewer-top-controls">
+          <button id="btn-replay-envelope" class="icon-pill-btn" type="button" title="Replay Envelope" hidden>
+            <span aria-hidden="true">↺</span> <span>Replay</span>
+          </button>
+          <button id="btn-music-toggle" class="icon-pill-btn" type="button" aria-pressed="false" title="Toggle Holiday Music">
+            <span id="music-icon" aria-hidden="true">♪</span>
+            <span id="music-label">Music Off</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE A: Festive Wax-Sealed Envelope -->
+      <div id="envelope-stage" class="envelope-stage">
+        <div class="envelope-intro-text">
+          <p class="envelope-eyebrow">A Special Holiday Delivery</p>
+          <h2 id="envelope-recipient-title" class="script-heading envelope-heading">For You</h2>
+        </div>
+
+        <button id="envelope-btn" class="envelope-wrapper" type="button" aria-label="Tap to open your Christmas card">
+          <div class="envelope-shadow" aria-hidden="true"></div>
+          <div class="envelope">
+            <!-- Card peeking inside -->
+            <div class="envelope-inner-card">
+              <img id="envelope-peek-img" src="" alt="" />
+            </div>
+            <!-- Envelope pocket & sides -->
+            <div class="envelope-back"></div>
+            <div class="envelope-left-fold"></div>
+            <div class="envelope-right-fold"></div>
+            <div class="envelope-bottom-fold">
+              <div class="envelope-gold-trim"></div>
+              <div class="envelope-address-label">
+                <span id="envelope-label-to" class="envelope-script-to">Merry Christmas</span>
+                <span id="envelope-label-from" class="envelope-script-from"></span>
+              </div>
+            </div>
+            <!-- Top flap -->
+            <div class="envelope-flap">
+              <div class="envelope-flap-inner"></div>
+            </div>
+            <!-- Golden Wax Seal -->
+            <div class="wax-seal" aria-hidden="true">
+              <span class="wax-seal-star">✦</span>
+            </div>
+          </div>
+        </button>
+
+        <p class="tap-hint">
+          <span class="tap-pulse" aria-hidden="true">✦</span>
+          Tap the envelope to open your card
+          <span class="tap-pulse" aria-hidden="true">✦</span>
+        </p>
+      </div>
+
+      <!-- STAGE B: Full Animated Greeting Card -->
+      <div id="card-stage" class="card-stage" hidden>
+        <article class="holiday-card">
+          <div class="holiday-card-gold-frame">
+            <div class="holiday-card-grid">
+              <!-- Storybook Illustration with gentle animated shimmer -->
+              <div class="card-artwork-pane">
+                <img id="viewer-card-img" src="" alt="Christmas Card Artwork" />
+                <div class="card-art-glow" aria-hidden="true"></div>
+                <div class="card-art-stars" aria-hidden="true">
+                  <span class="twinkle-star s1">✦</span>
+                  <span class="twinkle-star s2">✧</span>
+                  <span class="twinkle-star s3">✦</span>
+                  <span class="twinkle-star s4">✧</span>
+                  <span class="twinkle-star s5">✦</span>
+                </div>
+              </div>
+
+              <!-- Calligraphic Message Pane -->
+              <div class="card-message-pane">
+                <div class="card-ornament-top" aria-hidden="true">❦ &nbsp; ✦ &nbsp; ❦</div>
+                <h1 id="viewer-salutation" class="card-salutation">Merry Christmas</h1>
+                <div class="card-divider" aria-hidden="true"></div>
+                <div id="viewer-message" class="card-body-text calligraphy-text"></div>
+                <div id="viewer-signature" class="card-signature"></div>
+                <div class="card-ornament-bottom" aria-hidden="true">❄ &nbsp; ✦ &nbsp; ❄</div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Bottom Action Bar (Preview Mode vs Recipient Mode) -->
+      <div id="preview-footer-bar" class="viewer-bottom-bar" hidden>
+        <button class="btn btn-secondary" data-action="go-personalize" type="button">
+          ‹ Back to Edit
+        </button>
+        <button id="btn-proceed-to-send" class="btn btn-primary" type="button">
+          <span>Looks Wonderful — Send by Email</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <div id="recipient-footer-bar" class="recipient-footer" hidden>
+        <button id="btn-create-own" class="btn-link recipient-create-link" type="button">
+          ✦ Create your own Christmas card
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: SEND BY EMAIL ==================== -->
+    <section id="view-send" class="view view-send" aria-label="Send Card by Email" hidden>
+      <header class="step-header">
+        <button class="btn-back" data-action="go-preview" type="button" aria-label="Back to Preview">
+          <span aria-hidden="true">‹</span> Preview
+        </button>
+        <div class="step-heading">
+          <span class="step-badge">Step 4 of 4</span>
+          <h2 class="script-heading">Send Your Christmas Card</h2>
+        </div>
+        <div class="header-spacer" aria-hidden="true"></div>
+      </header>
+
+      <div class="send-card glass-panel">
+        <div class="send-card-preview-strip">
+          <img id="send-thumb-img" src="" alt="Card thumbnail" />
+          <div class="send-strip-info">
+            <span class="meta-label">Ready to Deliver</span>
+            <strong id="send-strip-title">Christmas Card</strong>
+            <span id="send-strip-theme" class="send-strip-sub"></span>
+          </div>
+        </div>
+
+        <form id="send-form" class="send-form" novalidate>
+          <label class="field-group dark-field">
+            <span class="field-label">Recipient's Email Address</span>
+            <input
+              id="input-email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="friend@example.com"
+              class="dark-input"
+              required
+            />
+          </label>
+
+          <label class="field-group dark-field">
+            <span class="field-label">Email Subject</span>
+            <input
+              id="input-subject"
+              type="text"
+              maxlength="120"
+              class="dark-input"
+            />
+          </label>
+
+          <p id="send-error" class="form-error" role="alert" hidden></p>
+
+          <button id="btn-send-email" class="btn btn-primary btn-hero send-submit-btn" type="submit">
+            <span aria-hidden="true">✉</span>
+            <span>Send Christmas Card</span>
+          </button>
+
+          <p class="send-helper-note">
+            Tapping Send opens your iPad Mail app pre-filled with the recipient's address and a private link to view your animated card.
+          </p>
+
+          <p id="local-host-warning" class="local-warning" hidden>
+            <strong>Note:</strong> You're previewing this locally. Once you upload these files to GitHub Pages, the email link will automatically open on any iPad, phone, or computer!
+          </p>
+        </form>
+
+        <!-- Post-Send / Alternative Share Options -->
+        <div id="sent-confirmation" class="sent-confirmation" hidden>
+          <div class="sent-icon" aria-hidden="true">✦</div>
+          <h3 class="script-subheading">Mail Ready to Send!</h3>
+          <p id="sent-status-text" class="sent-status-text">
+            Your iPad Mail app should now be open with your Christmas card ready to send.
+          </p>
+          <div class="share-fallback-row">
+            <button id="btn-native-share" class="btn btn-gold-outline" type="button" hidden>
+              Share via iPad (Messages / Mail)
+            </button>
+            <button id="btn-copy-link" class="btn btn-secondary" type="button">
+              Copy Card Link
+            </button>
+          </div>
+          <button id="btn-create-another" class="btn-link create-another-link" type="button">
+            Create Another Christmas Card
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./js/music.js"></script>
+  <script src="./js/animations.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
