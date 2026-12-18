@@ -35,6 +35,8 @@
       this.masterGain = null;
       this.cardinalGain = null;
       this.cardinalNodes = [];
+      this.silentAudioEl = null;
+      this.audioSessionUnlocked = false;
       this.isPlaying = false;
       this.stepIndex = 0;
       this.timerId = null;
@@ -42,7 +44,87 @@
       this.listeners = new Set();
     }
 
+    /**
+     * Switches iPadOS / iOS Safari from the "ambient" audio session (which obeys
+     * the Silent/Bell switch) to the "playback" audio session (which plays audibly
+     * like a video/music app even when Silent Mode is enabled).
+     */
+    unlockPlaybackSession() {
+      // 1. Native iPadOS 17+ Audio Session API
+      if (navigator.audioSession) {
+        try {
+          if (navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_err) {
+          // Ignore if restricted
+        }
+      }
+
+      // 2. Universal iOS/iPadOS Safari & WKWebView fallback via a tiny valid silent WAV <audio>
+      if (this.audioSessionUnlocked) return;
+      try {
+        if (!this.silentAudioEl) {
+          // Build a valid 0.1s 8kHz 8-bit mono silent PCM WAV (0x80 = silence)
+          const sampleRate = 8000;
+          const numSamples = 800;
+          const buf = new ArrayBuffer(44 + numSamples);
+          const view = new DataView(buf);
+          const writeStr = (off, str) => {
+            for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+          };
+          writeStr(0, 'RIFF');
+          view.setUint32(4, 36 + numSamples, true);
+          writeStr(8, 'WAVE');
+          writeStr(12, 'fmt ');
+          view.setUint32(16, 16, true); // PCM chunk size
+          view.setUint16(20, 1, true);  // PCM format
+          view.setUint16(22, 1, true);  // 1 channel (mono)
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate, true);
+          view.setUint16(32, 1, true);
+          view.setUint16(34, 8, true);  // 8 bits per sample
+          writeStr(36, 'data');
+          view.setUint32(40, numSamples, true);
+          new Uint8Array(buf, 44).fill(128);
+
+          const blob = new Blob([buf], { type: 'audio/wav' });
+          const audio = document.createElement('audio');
+          audio.setAttribute('playsinline', '');
+          audio.playsInline = true;
+          audio.preload = 'auto';
+          // Loop silently only on older iPadOS/WebViews lacking navigator.audioSession
+          audio.loop = !navigator.audioSession;
+          audio.src = URL.createObjectURL(blob);
+          this.silentAudioEl = audio;
+
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.silentAudioEl && !this.silentAudioEl.paused) {
+              this.silentAudioEl.pause();
+              this.audioSessionUnlocked = false;
+            }
+          });
+        }
+
+        const playPromise = this.silentAudioEl.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              this.audioSessionUnlocked = true;
+            })
+            .catch(() => {
+              // Will retry automatically on the next user tap
+            });
+        } else {
+          this.audioSessionUnlocked = true;
+        }
+      } catch (_err) {
+        // Ignore fallback errors
+      }
+    }
+
     ensureContext() {
+      this.unlockPlaybackSession();
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return false;
